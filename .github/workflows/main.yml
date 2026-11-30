@@ -61,5 +61,25 @@ jobs:
 
       - name: Setup Boost & Prebuilt Rime Runtime
         run: |
-          # 1. Ensure Boost headers are available and set BOOST_ROOT
-          $boostDir = Get-ChildItem "C:\Libraries\boost_*" -Directory
+          $ErrorActionPreference = "Continue"
+          # 1. Ensure C:\Libraries exists and download Boost 1.84.0 if missing
+          New-Item -ItemType Directory -Path "C:\Libraries" -Force | Out-Null
+          $boostDir = Get-ChildItem -Path "C:\Libraries" -Filter "boost_*" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $boostDir) {
+            $boostZip = "$env:TEMP\boost_1_84_0.zip"
+            Write-Host "Downloading Boost 1.84.0..."
+            Invoke-WebRequest -Uri "https://archives.boost.io/release/1.84.0/source/boost_1_84_0.zip" -OutFile $boostZip
+            7z x $boostZip -o"C:\Libraries" -y | Out-Null
+            $boostDir = Get-Item "C:\Libraries\boost_1_84_0"
+          }
+          Write-Host "Using BOOST_ROOT=$($boostDir.FullName)"
+          "BOOST_ROOT=$($boostDir.FullName)" \vert{} Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          # 2. Extract official prebuilt runtime files (rime.dll, opencc, README.txt, LICENSE.txt) from Weasel 0.17.4 release
+          New-Item -ItemType Directory -Path "weasel\output\data" -Force | Out-Null
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/rime/weasel/releases/tags/0.17.4"
+          $exeAsset =$rel.assets | Where-Object { $_.name -match 'installer\.exe$' } | Select-Object -First 1
+          if ($exeAsset) {
+            $tmpExe = "$env:TEMP\weasel_ref.exe"
+            $tmpExt = "$env:TEMP\weasel_ref_ext"
+            Invoke-WebRequest -Uri $exeAsset.browser_download_url -OutFile
