@@ -58,4 +58,89 @@ jobs:
               with urllib.request.urlopen(req) as r, open(dst, "wb") as f:
                   shutil.copyfileobj(r, f)
 
-          # 1. Ensure Boost 1.8
+          # 1. Ensure Boost 1.84.0 in C:\Libraries
+          os.makedirs(r"C:\Libraries", exist_ok=True)
+          found_boost = glob.glob(r"C:\Libraries\boost_*")
+          if found_boost:
+              boost_dir = found_boost[0]
+          else:
+              bzip = os.path.join(tempfile.gettempdir(), "boost_1_84_0.zip")
+              dl("https://archives.boost.io/release/1.84.0/source/boost_1_84_0.zip", bzip)
+              subprocess.run(["7z", "x", bzip, r"-oC:\Libraries", "-y"], check=True, stdout=subprocess.DEVNULL)
+              boost_dir = r"C:\Libraries\boost_1_84_0"
+
+          print("Using BOOST_ROOT =", boost_dir)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as ef:
+              ef.write("BOOST_ROOT=" + boost_dir + "\n")
+
+          # 2. Extract official runtime files from Weasel 0.17.4 release
+          os.makedirs(r"weasel\output\data", exist_ok=True)
+          req = urllib.request.Request(
+              "https://api.github.com/repos/rime/weasel/releases/tags/0.17.4",
+              headers={"User-Agent": "KongStroke-Builder"}
+          )
+          rel = json.loads(urllib.request.urlopen(req).read().decode("utf-8"))
+          exe_assets = [a for a in rel.get("assets", []) if a["name"].endswith("installer.exe")]
+          if exe_assets:
+              wexe = os.path.join(tempfile.gettempdir(), "weasel_ref.exe")
+              wext = os.path.join(tempfile.gettempdir(), "weasel_ref_ext")
+              dl(exe_assets[0]["browser_download_url"], wexe)
+              subprocess.run(["7z", "x", wexe, "-o" + wext, "-y"], check=False, stdout=subprocess.DEVNULL)
+              for root_d, dirs, files in os.walk(wext):
+                  for fn in files:
+                      if fn in ("README.txt", "LICENSE.txt", "rime.dll", "WinSparkle.dll"):
+                          shutil.copy2(os.path.join(root_d, fn), os.path.join(r"weasel\output", fn))
+                  if "data" in dirs:
+                      shutil.copytree(os.path.join(root_d, "data"), r"weasel\output\data", dirs_exist_ok=True)
+
+          if not os.path.exists(r"weasel\output\README.txt") and os.path.exists(r"weasel\README.md"):
+              shutil.copy2(r"weasel\README.md", r"weasel\output\README.txt")
+          if not os.path.exists(r"weasel\output\LICENSE.txt") and os.path.exists(r"weasel\LICENSE.txt"):
+              shutil.copy2(r"weasel\LICENSE.txt", r"weasel\output\LICENSE.txt")
+
+          # 3. Fetch prebuilt librime (include + lib) for linking
+          req2 = urllib.request.Request(
+              "https://api.github.com/repos/rime/librime/releases/latest",
+              headers={"User-Agent": "KongStroke-Builder"}
+          )
+          rrel = json.loads(urllib.request.urlopen(req2).read().decode("utf-8"))
+          rassets = [a for a in rrel.get("assets", []) if ("win32" in a["name"] or "x86" in a["name"]) and a["name"].endswith(".zip")]
+          if rassets:
+              rzip = os.path.join(tempfile.gettempdir(), "librime.zip")
+              rext = os.path.join(tempfile.gettempdir(), "librime_ext")
+              dl(rassets[0]["browser_download_url"], rzip)
+              subprocess.run(["7z", "x", rzip, "-o" + rext, "-y"], check=False, stdout=subprocess.DEVNULL)
+              os.makedirs(r"weasel\lib", exist_ok=True)
+              os.makedirs(r"weasel\include", exist_ok=True)
+              for root_d, _, files in os.walk(rext):
+                  for fn in files:
+                      if fn.endswith(".lib"):
+                          shutil.copy2(os.path.join(root_d, fn), os.path.join(r"weasel\lib", fn))
+                      elif fn.startswith("rime_") and fn.endswith(".h"):
+                          shutil.copy2(os.path.join(root_d, fn), os.path.join(r"weasel\include", fn))
+
+      - name: Build Rebranded KongStroke Core & Installer
+        shell: cmd
+        working-directory: weasel
+        run: |
+          if not exist "output\archives" mkdir "output\archives"
+          if exist "xbuild.bat" (
+            call xbuild.bat boost
+            call xbuild.bat weasel installer
+          ) else (
+            call build.bat boost
+            call build.bat weasel installer
+          )
+          if not exist "output\archives\KongStroke_Setup.exe" (
+            "C:\Program Files (x86)\NSIS\makensis.exe" output\install.nsi
+          )
+
+      - name: Upload KongStroke_Setup.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KongStroke_Setup_Windows
+          path: |
+            weasel/output/archives/*.exe
+            weasel/output/kongstroke_bundle/KongStroke_Settings.exe
+          retention-days: 90
+
