@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 jobs:
   build-kongstroke-setup:
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -86,8 +86,8 @@ jobs:
           os.makedirs(os.path.join(br, "lib32-msvc-14.3"), exist_ok=True)
           os.makedirs(os.path.join(br, "lib64-msvc-14.3"), exist_ok=True)
           if not os.path.exists(b2):
-              subprocess.run(boot, cwd=br, shell=True, check=True)
-          common = [b2, "toolset=msvc", "architecture=x86", "link=static", "runtime-link=static", "threading=multi", "variant=release", "--with-serialization", "stage"]
+              subprocess.run('"' + boot + '" vc143', cwd=br, shell=True, check=True)
+          common = [b2, "toolset=msvc-14.3", "architecture=x86", "link=static", "runtime-link=static", "threading=multi", "variant=release", "--with-serialization", "stage"]
           subprocess.run(common + ["address-model=32", "--build-dir=build32", "--stagedir=stage32"], cwd=br, check=True)
           subprocess.run(common + ["address-model=64", "--build-dir=build64", "--stagedir=stage64"], cwd=br, check=True)
           for arch, sdir, ldir, bdir in [("x32", "stage32", r"weasel\lib", "lib32-msvc-14.3"), ("x64", "stage64", r"weasel\lib64", "lib64-msvc-14.3")]:
