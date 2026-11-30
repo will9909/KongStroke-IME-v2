@@ -43,6 +43,10 @@ jobs:
               boost_dir = r"C:\Libraries\boost_1_84_0"
           open(os.environ["GITHUB_ENV"], "a").write("BOOST_ROOT=" + boost_dir + "\n")
           open(r"weasel\env.bat", "w").write("set BOOST_ROOT=" + boost_dir + "\n")
+          for xf in glob.glob(r"weasel\**\xmake.lua", recursive=True):
+              t = open(xf, "r", encoding="utf-8", errors="ignore").read()
+              nt = t.replace('"/GL"', '""').replace("'/GL'", "''").replace("/GL", "")
+              if nt != t: open(xf, "w", encoding="utf-8").write(nt)
           os.makedirs(r"weasel\output\data", exist_ok=True)
           rel = json.loads(urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/rime/weasel/releases/tags/0.17.4", headers={"User-Agent": "KS"})).read())
           wexe = os.path.join(tempfile.gettempdir(), "w.exe")
