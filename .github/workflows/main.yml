@@ -1,0 +1,85 @@
+name: Build KongStroke Standalone Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      weasel_ref:
+        description: "rime/weasel tag or branch (default 0.17.4)"
+        required: false
+        default: "0.17.4"
+
+jobs:
+  build-kongstroke-setup:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout KongStroke Builder Repository
+        uses: actions/checkout@v4
+
+      - name: Checkout rime/weasel Open-Source Core
+        uses: actions/checkout@v4
+        with:
+          repository: rime/weasel
+          ref: ${{ inputs.weasel_ref || '0.17.4' }}
+          submodules: recursive
+          path: weasel
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile KongStroke_Settings.exe
+        shell: cmd
+        run: |
+          if not exist "weasel\output\kongstroke_bundle" mkdir "weasel\output\kongstroke_bundle"
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /codepage:65001 ^
+            /win32icon:"kongstroke_assets\kongstroke.ico" ^
+            /out:"weasel\output\kongstroke_bundle\KongStroke_Settings.exe" ^
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll ^
+            "kongstroke_data\KongStroke_Settings.cs"
+          if not exist "weasel\output\kongstroke_bundle\KongStroke_Settings.exe" exit /b 1
+
+      - name: Rebrand Weasel to 港筆輸入法 (KongStroke) & Bundle Data
+        run: |
+          python scripts/rebrand_weasel.py weasel
+
+      - name: Install Build Dependencies (NSIS & xmake)
+        run: |
+          choco install nsis -y --no-progress
+          Invoke-Expression (Invoke-WebRequest 'https://xmake.io/psget.text' -UseBasicParsing).Content
+          echo "$env:USERPROFILE\xmake" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Prepare Prebuilt Dependencies (librime & boost)
+        shell: cmd
+        working-directory: weasel
+        run: |
+          if exist "github.install.bat" (
+            call github.install.bat
+          )
+
+      - name: Build Rebranded KongStroke Core & Installer
+        shell: cmd
+        working-directory: weasel
+        run: |
+          if not exist "output\archives" mkdir "output\archives"
+          if exist "xbuild.bat" (
+            call xbuild.bat weasel installer
+          ) else (
+            call build.bat weasel installer
+          )
+          if not exist "output\archives\KongStroke_Setup.exe" (
+            "C:\Program Files (x86)\NSIS\makensis.exe" output\install.nsi
+          )
+
+      - name: Upload KongStroke_Setup.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KongStroke_Setup_Windows
+          path: |
+            weasel/output/archives/*.exe
+            weasel/output/kongstroke_bundle/KongStroke_Settings.exe
+          retention-days: 90
