@@ -59,34 +59,7 @@ jobs:
       - name: Setup xmake
         uses: xmake-io/github-action-setup-xmake@v1
 
-      - name: Prepare Prebuilt Dependencies (librime & boost)
-        shell: cmd
-        working-directory: weasel
+      - name: Setup Boost & Prebuilt Rime Runtime
         run: |
-          if exist "github.install.bat" (
-            call github.install.bat
-          )
-
-      - name: Build Rebranded KongStroke Core & Installer
-        shell: cmd
-        working-directory: weasel
-        run: |
-          if not exist "output\archives" mkdir "output\archives"
-          if exist "LICENSE.txt" copy /Y "LICENSE.txt" "output\LICENSE.txt"
-          if exist "xbuild.bat" (
-            call xbuild.bat weasel installer
-          ) else (
-            call build.bat weasel installer
-          )
-          if not exist "output\archives\KongStroke_Setup.exe" (
-            "C:\Program Files (x86)\NSIS\makensis.exe" output\install.nsi
-          )
-
-      - name: Upload KongStroke_Setup.exe Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: KongStroke_Setup_Windows
-          path: |
-            weasel/output/archives/*.exe
-            weasel/output/kongstroke_bundle/KongStroke_Settings.exe
-          retention-days: 90
+          # 1. Ensure Boost headers are available and set BOOST_ROOT
+          $boostDir = Get-ChildItem "C:\Libraries\boost_*" -Directory
