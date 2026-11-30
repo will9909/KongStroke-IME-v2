@@ -87,7 +87,7 @@ jobs:
           os.makedirs(os.path.join(br, "lib64-msvc-14.3"), exist_ok=True)
           if not os.path.exists(b2):
               subprocess.run('"' + boot + '" vc143', cwd=br, shell=True, check=True)
-          common = [b2, "toolset=msvc-14.3", "architecture=x86", "link=static", "runtime-link=static", "threading=multi", "variant=release", "--with-serialization", "stage"]
+          common = [b2, "toolset=msvc-14.3", "architecture=x86", "link=static", "runtime-link=static", "threading=multi", "variant=release", "--with-serialization", "--with-thread", "--with-chrono", "--with-date_time", "--with-atomic", "--with-filesystem", "--with-system", "--with-regex", "stage"]
           subprocess.run(common + ["address-model=32", "--build-dir=build32", "--stagedir=stage32"], cwd=br, check=True)
           subprocess.run(common + ["address-model=64", "--build-dir=build64", "--stagedir=stage64"], cwd=br, check=True)
           for arch, sdir, ldir, bdir in [("x32", "stage32", r"weasel\lib", "lib32-msvc-14.3"), ("x64", "stage64", r"weasel\lib64", "lib64-msvc-14.3")]:
@@ -100,9 +100,10 @@ jobs:
                       shutil.copy2(f, os.path.join(dst_dir, bn))
                       if norm != bn:
                           shutil.copy2(f, os.path.join(dst_dir, norm))
-          need32 = os.path.join(stage_lib, "libboost_wserialization-vc143-mt-s-x32-1_84.lib")
-          assert os.path.exists(need32), "Missing expected lib: " + need32 + " | Have built: " + str([os.path.basename(x) for x in glob.glob(os.path.join(stage_lib, "*.lib"))])
-          print("VERIFIED:", need32)
+          for req_lib in ("libboost_wserialization-vc143-mt-s-x32-1_84.lib", "libboost_thread-vc143-mt-s-x32-1_84.lib", "libboost_thread-vc143-mt-s-x64-1_84.lib"):
+              p = os.path.join(stage_lib, req_lib)
+              assert os.path.exists(p), "Missing: " + req_lib
+          print("VERIFIED all required Boost x32/x64 static libs!")
       - name: Build & Package Installer
         shell: cmd
         working-directory: weasel
