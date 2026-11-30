@@ -1,0 +1,34 @@
+patch:
+  "style/color_scheme": kong_stroke
+  "style/horizontal": false
+  "style/inline_preedit": true
+  "style/display_tray_icon": true
+  "style/label_format": "%s"
+  "style/font_face": "PMingLiU, Microsoft JhengHei UI"
+  "style/font_point": 13
+  "style/label_font_face": "Consolas, Microsoft JhengHei UI"
+  "style/label_font_point": 12
+  "style/comment_font_face": "PMingLiU, Microsoft JhengHei UI"
+  "style/comment_font_point": 13
+  "style/layout/min_width": 0
+  "style/layout/border_width": 1
+  "style/layout/margin_x": 6
+  "style/layout/margin_y": 5
+  "style/layout/hilite_padding": 2
+  "style/layout/candidate_spacing": 3
+  "style/layout/round_corner": 0
+  "preset_color_schemes/kong_stroke":
+    name: "港筆極簡直排 (輸入框只出英文 + 部首選項整行藍字靠左)"
+    author: "KongStroke"
+    back_color: 0xffffff
+    border_color: 0x282828
+    text_color: 0x1c1c1c
+    hilited_text_color: 0xffffff
+    hilited_back_color: 0x1c1c1c
+    candidate_text_color: 0x000000
+    label_color: 0xeb0000
+    comment_text_color: 0xeb0000
+    hilited_candidate_text_color: 0xffffff
+    hilited_candidate_back_color: 0x1c1c1c
+    hilited_candidate_label_color: 0x1c1c1c
+    hilited_comment_text_color: 0xffcc99

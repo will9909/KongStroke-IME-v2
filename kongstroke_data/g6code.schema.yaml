@@ -1,0 +1,98 @@
+# Rime schema settings — 港筆 KongStroke 全碼筆畫輸入法 v10.0 (極速零延遲版)
+schema:
+  schema_id: g6code
+  name: "港筆 KongStroke"
+  version: "10.0"
+  author:
+    - "KongStroke (港筆全碼筆畫) HKSCS-2016 Edition"
+  description: |
+    港筆 KongStroke 全碼筆畫輸入法 (極速零延遲 + 輸入框同步出英文含g/h + 選字框頂欄只出筆畫 + G/H翻頁 + 部首與20聯想字)
+      u = 一 (橫/提)
+      i = 丨 (豎/豎鈎)
+      o = 丿 (撇)
+      j = 丶 (點/捺)
+      k = フ (折)
+      l = ＊ (通配符)
+
+switches:
+  - name: ascii_mode
+    reset: 0
+    states: [ 中文, 西文 ]
+  - name: ascii_punct
+    reset: 0
+    states: [ 。，, ．， ]
+  - name: full_shape
+    reset: 0
+    states: [ 半角, 全角 ]
+  - name: simplification
+    reset: 0
+    states: [ 繁體, 简体 ]
+  - name: radical_mode
+    reset: 0
+    states: [ 部首關, 部首開 ]
+
+engine:
+  processors:
+    - lua_processor@g6code_assoc_processor
+    - ascii_composer
+    - recognizer
+    - key_binder
+    - speller
+    - punctuator
+    - selector
+    - navigator
+    - express_editor
+  segmentors:
+    - ascii_segmentor
+    - matcher
+    - abc_segmentor
+    - punct_segmentor
+    - fallback_segmentor
+  translators:
+    - punct_translator
+    - lua_translator@g6code_assoc_translator
+    - table_translator
+  filters:
+    - lua_filter@g6code_rad_filter
+
+speller:
+  alphabet: "uiojklargh"
+  delimiter: "'"
+  auto_select: false
+
+translator:
+  dictionary: g6code
+  initial_quality: 0
+  enable_charset_filter: false
+  enable_sentence: false
+  enable_completion: false
+  enable_encoder: false
+  enable_user_dict: false
+  encode_commit_history: false
+  comment_format:
+    - xform/^.*$//
+
+menu:
+  page_size: 10
+  alternative_select_labels: [ " ", "1.", "2.", "3.", "4.", "5.", "6.", "7.", "8.", "9." ]
+
+style:
+  color_scheme: kong_stroke
+  horizontal: false
+  inline_preedit: true
+  label_format: "%s"
+  font_face: "PMingLiU, Microsoft JhengHei UI"
+  font_point: 13
+  label_font_face: "Consolas, Microsoft JhengHei UI"
+  label_font_point: 12
+
+key_binder:
+  bindings:
+    - { when: has_menu, accept: minus, send: Page_Up }
+    - { when: has_menu, accept: equal, send: Page_Down }
+
+punctuator:
+  import_preset: default
+
+recognizer:
+  import_preset: default

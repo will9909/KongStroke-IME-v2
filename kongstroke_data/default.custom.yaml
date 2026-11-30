@@ -1,0 +1,15 @@
+patch:
+  schema_list:
+    - schema: g6code
+  "menu/page_size": 9
+  "style/inline_preedit": true
+  "style/horizontal": false
+  "switcher/hotkeys":
+    - "Control+grave"
+  "ascii_composer/good_old_caps_lock": true
+  "ascii_composer/switch_key":
+    Caps_Lock: clear
+    Shift_L: inline_ascii
+    Shift_R: inline_ascii
+    Control_L: noop
+    Control_R: noop
