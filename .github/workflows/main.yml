@@ -79,13 +79,15 @@ jobs:
         run: |
           import glob, os, re, shutil, subprocess
           br = os.environ["BOOST_ROOT"]
+          boot = os.path.join(br, "bootstrap.bat")
+          b2 = os.path.join(br, "b2.exe")
           stage_lib = os.path.join(br, "stage", "lib")
           os.makedirs(stage_lib, exist_ok=True)
           os.makedirs(os.path.join(br, "lib32-msvc-14.3"), exist_ok=True)
           os.makedirs(os.path.join(br, "lib64-msvc-14.3"), exist_ok=True)
-          if not os.path.exists(os.path.join(br, "b2.exe")):
-              subprocess.run(["bootstrap.bat"], cwd=br, check=True)
-          common = ["b2.exe", "toolset=msvc", "architecture=x86", "link=static", "runtime-link=static", "threading=multi", "variant=release", "--with-serialization", "stage"]
+          if not os.path.exists(b2):
+              subprocess.run(boot, cwd=br, shell=True, check=True)
+          common = [b2, "toolset=msvc", "architecture=x86", "link=static", "runtime-link=static", "threading=multi", "variant=release", "--with-serialization", "stage"]
           subprocess.run(common + ["address-model=32", "--build-dir=build32", "--stagedir=stage32"], cwd=br, check=True)
           subprocess.run(common + ["address-model=64", "--build-dir=build64", "--stagedir=stage64"], cwd=br, check=True)
           for arch, sdir, ldir, bdir in [("x32", "stage32", r"weasel\lib", "lib32-msvc-14.3"), ("x64", "stage64", r"weasel\lib64", "lib64-msvc-14.3")]:
