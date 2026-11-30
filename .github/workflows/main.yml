@@ -32,6 +32,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Setup Visual Studio Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
       - name: Compile KongStroke_Settings.exe
         shell: cmd
         run: |
@@ -67,6 +72,7 @@ jobs:
         working-directory: weasel
         run: |
           if not exist "output\archives" mkdir "output\archives"
+          if exist "LICENSE.txt" copy /Y "LICENSE.txt" "output\LICENSE.txt"
           if exist "xbuild.bat" (
             call xbuild.bat weasel installer
           ) else (
