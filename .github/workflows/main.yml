@@ -47,7 +47,7 @@ jobs:
       - name: Setup xmake
         uses: xmake-io/github-action-setup-xmake@v1
 
-      - name: Setup Boost & Prebuilt Rime Runtime
+      - name: Setup Boost, env.bat & Prebuilt Rime Runtime
         shell: python
         run: |
           import glob, json, os, shutil, subprocess, tempfile, urllib.request
@@ -58,7 +58,7 @@ jobs:
               with urllib.request.urlopen(req) as r, open(dst, "wb") as f:
                   shutil.copyfileobj(r, f)
 
-          # 1. Ensure Boost 1.84.0 in C:\Libraries
+          # 1. Ensure Boost 1.84.0 in C:\Libraries and write weasel\env.bat
           os.makedirs(r"C:\Libraries", exist_ok=True)
           found_boost = glob.glob(r"C:\Libraries\boost_*")
           if found_boost:
@@ -73,7 +73,12 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as ef:
               ef.write("BOOST_ROOT=" + boost_dir + "\n")
 
-          # 2. Extract official runtime files from Weasel 0.17.4 release
+          # CRITICAL: xbuild.bat reads BOOST_ROOT from weasel\env.bat!
+          with open(r"weasel\env.bat", "w", encoding="ascii", newline="\r\n") as envf:
+              envf.write("set BOOST_ROOT=" + boost_dir + "\n")
+
+          # 2. Extract ALL supporting runtime files from official Weasel 0.17.4 installer
+          #    (skipping WeaselServer/Setup/Deployer/weasel*.dll which we recompile with KongStroke branding)
           os.makedirs(r"weasel\output\data", exist_ok=True)
           req = urllib.request.Request(
               "https://api.github.com/repos/rime/weasel/releases/tags/0.17.4",
@@ -81,17 +86,24 @@ jobs:
           )
           rel = json.loads(urllib.request.urlopen(req).read().decode("utf-8"))
           exe_assets = [a for a in rel.get("assets", []) if a["name"].endswith("installer.exe")]
+          skip_bins = {
+              "weaselserver.exe", "weaselsetup.exe", "weaseldeployer.exe",
+              "weasel.dll", "weaselx64.dll", "weaselarm64.dll", "uninstall.exe"
+          }
           if exe_assets:
               wexe = os.path.join(tempfile.gettempdir(), "weasel_ref.exe")
               wext = os.path.join(tempfile.gettempdir(), "weasel_ref_ext")
               dl(exe_assets[0]["browser_download_url"], wexe)
               subprocess.run(["7z", "x", wexe, "-o" + wext, "-y"], check=False, stdout=subprocess.DEVNULL)
-              for root_d, dirs, files in os.walk(wext):
-                  for fn in files:
-                      if fn in ("README.txt", "LICENSE.txt", "rime.dll", "WinSparkle.dll"):
-                          shutil.copy2(os.path.join(root_d, fn), os.path.join(r"weasel\output", fn))
-                  if "data" in dirs:
-                      shutil.copytree(os.path.join(root_d, "data"), r"weasel\output\data", dirs_exist_ok=True)
+              for entry in os.listdir(wext):
+                  if entry.startswith("$"):
+                      continue
+                  src_p = os.path.join(wext, entry)
+                  dst_p = os.path.join(r"weasel\output", entry)
+                  if os.path.isdir(src_p):
+                      shutil.copytree(src_p, dst_p, dirs_exist_ok=True)
+                  elif entry.lower() not in skip_bins:
+                      shutil.copy2(src_p, dst_p)
 
           if not os.path.exists(r"weasel\output\README.txt") and os.path.exists(r"weasel\README.md"):
               shutil.copy2(r"weasel\README.md", r"weasel\output\README.txt")
@@ -125,10 +137,8 @@ jobs:
         run: |
           if not exist "output\archives" mkdir "output\archives"
           if exist "xbuild.bat" (
-            call xbuild.bat boost
             call xbuild.bat weasel installer
           ) else (
-            call build.bat boost
             call build.bat weasel installer
           )
           if not exist "output\archives\KongStroke_Setup.exe" (
@@ -143,4 +153,3 @@ jobs:
             weasel/output/archives/*.exe
             weasel/output/kongstroke_bundle/KongStroke_Settings.exe
           retention-days: 90
-
