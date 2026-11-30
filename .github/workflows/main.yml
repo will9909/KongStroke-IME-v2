@@ -75,18 +75,37 @@ jobs:
                               elif fn.startswith("rime_") and fn.endswith(".h"): shutil.copy2(os.path.join(rd, fn), os.path.join(r"weasel\include", fn))
                       break
       - name: Build Boost Static Libs (x86 & x64)
-        shell: cmd
+        shell: python
         run: |
-          pushd "%BOOST_ROOT%"
-          if not exist b2.exe call bootstrap.bat
-          b2.exe --with-serialization --with-filesystem --with-system --with-regex --with-thread --with-date_time link=static runtime-link=static threading=multi variant=release address-model=32 stage
-          b2.exe --with-serialization --with-filesystem --with-system --with-regex --with-thread --with-date_time link=static runtime-link=static threading=multi variant=release address-model=64 stage
-          popd
-          python -c "import glob, os, shutil; d=os.path.join(os.environ['BOOST_ROOT'],'stage','lib'); [shutil.copy2(f, f.replace('vc145','vc143')) for f in glob.glob(os.path.join(d,'*vc145*.lib')) if not os.path.exists(f.replace('vc145','vc143'))]; [shutil.copy2(f, r'weasel\lib') for f in glob.glob(os.path.join(d,'*x32*.lib'))]; [shutil.copy2(f, r'weasel\lib64') for f in glob.glob(os.path.join(d,'*x64*.lib'))]"
+          import glob, os, re, shutil, subprocess
+          br = os.environ["BOOST_ROOT"]
+          stage_lib = os.path.join(br, "stage", "lib")
+          os.makedirs(stage_lib, exist_ok=True)
+          os.makedirs(os.path.join(br, "lib32-msvc-14.3"), exist_ok=True)
+          os.makedirs(os.path.join(br, "lib64-msvc-14.3"), exist_ok=True)
+          if not os.path.exists(os.path.join(br, "b2.exe")):
+              subprocess.run(["bootstrap.bat"], cwd=br, check=True)
+          common = ["b2.exe", "toolset=msvc", "architecture=x86", "link=static", "runtime-link=static", "threading=multi", "variant=release", "--with-serialization", "stage"]
+          subprocess.run(common + ["address-model=32", "--build-dir=build32", "--stagedir=stage32"], cwd=br, check=True)
+          subprocess.run(common + ["address-model=64", "--build-dir=build64", "--stagedir=stage64"], cwd=br, check=True)
+          for arch, sdir, ldir, bdir in [("x32", "stage32", r"weasel\lib", "lib32-msvc-14.3"), ("x64", "stage64", r"weasel\lib64", "lib64-msvc-14.3")]:
+              libs = glob.glob(os.path.join(br, sdir, "lib", "*.lib"))
+              print(arch, "built libs:", [os.path.basename(x) for x in libs])
+              for f in libs:
+                  bn = os.path.basename(f)
+                  norm = re.sub(r"-vc\d+-", "-vc143-", bn)
+                  for dst_dir in (stage_lib, ldir, os.path.join(br, bdir)):
+                      shutil.copy2(f, os.path.join(dst_dir, bn))
+                      if norm != bn:
+                          shutil.copy2(f, os.path.join(dst_dir, norm))
+          need32 = os.path.join(stage_lib, "libboost_wserialization-vc143-mt-s-x32-1_84.lib")
+          assert os.path.exists(need32), "Missing expected lib: " + need32 + " | Have built: " + str([os.path.basename(x) for x in glob.glob(os.path.join(stage_lib, "*.lib"))])
+          print("VERIFIED:", need32)
       - name: Build & Package Installer
         shell: cmd
         working-directory: weasel
         run: |
+          set "LIB=%BOOST_ROOT%\stage\lib;%LIB%"
           if not exist "output\archives" mkdir "output\archives"
           call xbuild.bat weasel installer
           if not exist "output\archives\KongStroke_Setup.exe" "C:\Program Files (x86)\NSIS\makensis.exe" output\install.nsi
