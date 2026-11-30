@@ -48,6 +48,7 @@ jobs:
               nt = t.replace('"/GL"', '""').replace("'/GL'", "''").replace("/GL", "")
               if nt != t: open(xf, "w", encoding="utf-8").write(nt)
           os.makedirs(r"weasel\output\data", exist_ok=True)
+          os.makedirs(r"weasel\output\Win32", exist_ok=True)
           rel = json.loads(urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/rime/weasel/releases/tags/0.17.4", headers={"User-Agent": "KS"})).read())
           wexe = os.path.join(tempfile.gettempdir(), "w.exe")
           wext = os.path.join(tempfile.gettempdir(), "wext")
@@ -62,7 +63,7 @@ jobs:
           os.makedirs(r"weasel\include", exist_ok=True); os.makedirs(r"weasel\lib", exist_ok=True); os.makedirs(r"weasel\lib64", exist_ok=True)
           for h in glob.glob(r"weasel\librime\src\rime_*.h"): shutil.copy2(h, r"weasel\include")
           rrel = json.loads(urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/rime/librime/releases/latest", headers={"User-Agent": "KS"})).read())
-          for keys, ldir in [(["win32","x86"], r"weasel\lib"), (["win64","x64"], r"weasel\lib64")]:
+          for keys, ldir, is32 in [(["win32","x86"], r"weasel\lib", True), (["win64","x64"], r"weasel\lib64", False)]:
               for a in rrel["assets"]:
                   nm = a["name"].lower()
                   if (nm.endswith(".7z") or nm.endswith(".zip")) and any(k in nm for k in keys) and "with-plugins" not in nm:
@@ -72,8 +73,18 @@ jobs:
                       for rd, _, fs in os.walk(ext):
                           for fn in fs:
                               if fn.lower() == "rime.lib": shutil.copy2(os.path.join(rd, fn), os.path.join(ldir, fn))
+                              elif is32 and fn.lower() == "rime.dll" and not os.path.exists(r"weasel\output\Win32\rime.dll"): shutil.copy2(os.path.join(rd, fn), r"weasel\output\Win32\rime.dll")
                               elif fn.startswith("rime_") and fn.endswith(".h"): shutil.copy2(os.path.join(rd, fn), os.path.join(r"weasel\include", fn))
                       break
+          for fn in ("rime.dll", "WinSparkle.dll"):
+              src_f, dst_f = os.path.join(r"weasel\output", fn), os.path.join(r"weasel\output\Win32", fn)
+              if os.path.exists(src_f) and not os.path.exists(dst_f):
+                  shutil.copy2(src_f, dst_f)
+              if not os.path.exists(dst_f):
+                  for rd, _, fs in os.walk(r"weasel\output"):
+                      if fn in fs:
+                          shutil.copy2(os.path.join(rd, fn), dst_f)
+                          break
       - name: Build Boost Static Libs (x86 & x64)
         shell: python
         run: |
