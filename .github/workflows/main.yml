@@ -47,11 +47,12 @@ jobs:
         run: |
           python scripts/rebrand_weasel.py weasel
 
-      - name: Install Build Dependencies (NSIS & xmake)
+      - name: Install NSIS
         run: |
           choco install nsis -y --no-progress
-          Invoke-Expression (Invoke-WebRequest 'https://xmake.io/psget.text' -UseBasicParsing).Content
-          echo "$env:USERPROFILE\xmake" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
 
       - name: Prepare Prebuilt Dependencies (librime & boost)
         shell: cmd
