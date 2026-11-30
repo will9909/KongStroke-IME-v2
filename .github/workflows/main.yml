@@ -59,4 +59,32 @@ jobs:
               s, d = os.path.join(wext, e), os.path.join(r"weasel\output", e)
               if os.path.isdir(s): shutil.copytree(s, d, dirs_exist_ok=True)
               elif e.lower() not in skip: shutil.copy2(s, d)
-          os.makedirs(r"weasel\include", exist_ok=True); os.makedirs(r"weasel\lib", exist_ok=True); os.makedirs(r"weasel\lib6
+          os.makedirs(r"weasel\include", exist_ok=True); os.makedirs(r"weasel\lib", exist_ok=True); os.makedirs(r"weasel\lib64", exist_ok=True)
+          for h in glob.glob(r"weasel\librime\src\rime_*.h"): shutil.copy2(h, r"weasel\include")
+          rrel = json.loads(urllib.request.urlopen(urllib.request.Request("https://api.github.com/repos/rime/librime/releases/latest", headers={"User-Agent": "KS"})).read())
+          for keys, ldir in [(["win32","x86"], r"weasel\lib"), (["win64","x64"], r"weasel\lib64")]:
+              for a in rrel["assets"]:
+                  nm = a["name"].lower()
+                  if (nm.endswith(".7z") or nm.endswith(".zip")) and any(k in nm for k in keys) and "with-plugins" not in nm:
+                      arc, ext = os.path.join(tempfile.gettempdir(), a["name"]), os.path.join(tempfile.gettempdir(), "e_" + a["name"])
+                      dl(a["browser_download_url"], arc)
+                      subprocess.run(["7z", "x", arc, "-o" + ext, "-y"], stdout=subprocess.DEVNULL)
+                      for rd, _, fs in os.walk(ext):
+                          for fn in fs:
+                              if fn.lower() == "rime.lib": shutil.copy2(os.path.join(rd, fn), os.path.join(ldir, fn))
+                              elif fn.startswith("rime_") and fn.endswith(".h"): shutil.copy2(os.path.join(rd, fn), os.path.join(r"weasel\include", fn))
+                      break
+      - name: Build & Package Installer
+        shell: cmd
+        working-directory: weasel
+        run: |
+          if not exist "output\archives" mkdir "output\archives"
+          call xbuild.bat boost
+          call xbuild.bat weasel installer
+          if not exist "output\archives\KongStroke_Setup.exe" "C:\Program Files (x86)\NSIS\makensis.exe" output\install.nsi
+      - name: Upload KongStroke_Setup.exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: KongStroke_Setup_Windows
+          path: weasel/output/archives/*.exe
+          retention-days: 90
